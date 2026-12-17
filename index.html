@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>flower · three.js — 22,000 "I love you Nirgam"</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-outer: #050508;
+      --bg-window: #07050a;
+      --accent: #ff4d8d;
+      --accent-soft: #ff99bf;
+      --border: rgba(255, 255, 255, 0.09);
+      --glass: rgba(14, 10, 18, 0.72);
+      --text: #f5f0f4;
+      --muted: rgba(245, 240, 244, 0.56);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 70% 55% at 50% 45%, rgba(255, 40, 115, 0.14), transparent 70%),
+        radial-gradient(ellipse 40% 40% at 50% 78%, rgba(16, 185, 129, 0.08), transparent 75%),
+        var(--bg-outer);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    /* Full-bleed responsive app shell with macOS-inspired window chrome */
+    .stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .window {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 1280px;
+      max-height: 920px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--bg-window);
+      border: 1px solid var(--border);
+      box-shadow:
+        0 30px 90px rgba(0, 0, 0, 0.78),
+        0 0 80px rgba(255, 45, 120, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 640px) {
+      .stage { padding: 0; }
+      .window { border-radius: 0; border: none; max-height: none; }
+    }
+
+    /* Top titlebar */
+    .titlebar {
+      position: relative;
+      z-index: 20;
+      height: 42px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      background: rgba(10, 7, 14, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot.red { background: #ff5f57; }
+    .dot.yellow { background: #febc2e; }
+    .dot.green { background: #28c840; }
+
+    .win-title {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      color: rgba(255, 255, 255, 0.65);
+      white-space: nowrap;
+    }
+
+    .title-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 11.5px;
+      font-family: 'Inter', sans-serif;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+    .icon-btn:hover {
+      background: rgba(255, 77, 141, 0.18);
+      border-color: rgba(255, 77, 141, 0.45);
+      color: #fff;
+    }
+
+    /* Canvas viewport */
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      cursor: grab;
+      background: radial-gradient(circle at 50% 42%, rgba(255, 30, 100, 0.10), rgba(7, 5, 10, 0) 58%);
+    }
+    .canvas-wrap:active {
+      cursor: grabbing;
+    }
+
+    #roseCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top-left stats badge */
+    .hud-counter {
+      position: absolute;
+      top: 18px;
+      left: 20px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .hud-counter .big {
+      font-size: 19px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: rgba(255, 255, 255, 0.94);
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 16px rgba(255, 45, 120, 0.35);
+    }
+    .hud-counter .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .ticker {
+      margin-top: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(18, 12, 22, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(8px);
+      font-size: 11.5px;
+      color: rgba(255, 210, 228, 0.9);
+      transition: opacity 0.35s ease;
+    }
+    .ticker .lang {
+      color: var(--muted);
+      font-size: 10.5px;
+    }
+
+    /* Bottom-right drag hint */
+    .hint {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 10;
+      pointer-events: none;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.38);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.02em;
+    }
+    @media (max-width: 640px) {
+      .hint { display: none; }
+      .hud-counter { top: 12px; left: 14px; }
+      .hud-counter .big { font-size: 16px; }
+    }
+
+    /* Bottom floating control dock */
+    .dock {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+      max-width: calc(100% - 24px);
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.52);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .dock::-webkit-scrollbar { display: none; }
+
+    .dock-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+    .dock-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .dock-btn.active {
+      background: rgba(255, 77, 141, 0.22);
+      border-color: rgba(255, 77, 141, 0.45);
+      color: #ffd1e2;
+    }
+
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+
+    .bloom-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .bloom-ctrl input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 78px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+    .bloom-ctrl input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(255, 77, 141, 0.7);
+      cursor: pointer;
+    }
+
+    .swatches {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .swatch:hover { transform: scale(1.18); }
+    .swatch.active {
+      transform: scale(1.22);
+      border-color: #fff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+    }
+
+    /* Drawer / Modal for 120 Languages */
+    .modal-backdrop {
+      position: absolute;
+      inset: 42px 0 0 0;
+      z-index: 30;
+      background: rgba(5, 3, 8, 0.74);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 720px;
+      max-height: 82%;
+      border-radius: 16px;
+      background: rgba(14, 10, 20, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 12px;
+    }
+    .modal-head h2 {
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+    .search-input {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 12.5px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      outline: none;
+      width: 190px;
+      max-width: 45vw;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .lang-grid {
+      padding: 14px 18px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 8px;
+    }
+    .lang-item {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    .lang-item:hover {
+      background: rgba(255, 77, 141, 0.12);
+      border-color: rgba(255, 77, 141, 0.35);
+    }
+    .lang-item .phrase {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #ffe0ec;
+      line-height: 1.3;
+    }
+    .lang-item .name {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .toast {
+      position: absolute;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 40;
+      background: rgba(24, 16, 30, 0.92);
+      border: 1px solid rgba(255, 77, 141, 0.45);
+      color: #ffdbe8;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .fallback-msg {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="window">
+      <div class="titlebar">
+        <div class="dots" aria-hidden="true">
+          <span class="dot red"></span>
+          <span class="dot yellow"></span>
+          <span class="dot green"></span>
+        </div>
+        <div class="win-title">flower · three.js</div>
+        <div class="title-actions">
+          <button class="icon-btn" id="openLangsBtn" title="Browse all 120 languages">120 Languages</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="roseCanvas"></canvas>
+
+        <div class="hud-counter">
+          <div class="big">22,000 times &ldquo;I love you Nirgam&rdquo;</div>
+          <div class="sub">for Nirgam · real-time 3D typography</div>
+          <div class="ticker" id="ticker">
+            <span id="tickerPhrase">I love you Nirgam</span>
+            <span class="lang" id="tickerLang">♥</span>
+          </div>
+        </div>
+
+        <div class="hint">drag to orbit · scroll to zoom</div>
+
+        <div class="dock" role="toolbar" aria-label="Rose Controls">
+          <button class="dock-btn active" id="spinBtn" title="Toggle auto-rotation">
+            <span id="spinIcon">⏸</span>
+            <span>Orbit</span>
+          </button>
+          <span class="divider"></span>
+          <label class="bloom-ctrl" for="bloomSlider">
+            <span>Bloom</span>
+            <input type="range" id="bloomSlider" min="0.15" max="1.25" step="0.01" value="1.0" />
+          </label>
+          <span class="divider"></span>
+          <div class="swatches" role="group" aria-label="Color palette">
+            <button class="swatch active" data-palette="rose" title="Classic Rose" style="background: linear-gradient(135deg, #ff2e7a, #ffb3ce);"></button>
+            <button class="swatch" data-palette="crimson" title="Velvet Crimson" style="background: linear-gradient(135deg, #c90f3d, #ff6b8b);"></button>
+            <button class="swatch" data-palette="violet" title="Midnight Orchid" style="background: linear-gradient(135deg, #9d4edd, #f7a8ff);"></button>
+            <button class="swatch" data-palette="gold" title="Blush Gold" style="background: linear-gradient(135deg, #ff6f61, #ffd6a5);"></button>
+          </div>
+          <span class="divider"></span>
+          <button class="dock-btn" id="focusResetBtn" title="Reset camera view">Reset</button>
+          <button class="dock-btn" id="snapBtn" title="Save snapshot PNG">Snapshot</button>
+        </div>
+
+        <div class="toast" id="toast"></div>
+        <div class="fallback-msg" id="fallbackMsg">WebGL is unavailable in this browser view. Please try a browser with WebGL enabled.</div>
+      </div>
+
+      <!-- 120 Languages Modal -->
+      <div class="modal-backdrop" id="langModal" role="dialog" aria-modal="true" aria-labelledby="langModalTitle">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="langModalTitle">120 Ways to Say &ldquo;I love you&rdquo;</h2>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input class="search-input" type="text" id="langSearch" placeholder="Search language..." />
+              <button class="icon-btn" id="closeLangsBtn">Close</button>
+            </div>
+          </div>
+          <div class="lang-grid" id="langGrid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 120 accurate "I love you" phrases across world languages
+    const PHRASES = [
+      ["English", "I love you"],
+      ["Spanish", "Te amo"],
+      ["French", "Je t'aime"],
+      ["German", "Ich liebe dich"],
+      ["Italian", "Ti amo"],
+      ["Portuguese", "Eu te amo"],
+      ["Romanian", "Te iubesc"],
+      ["Catalan", "T'estimo"],
+      ["Dutch", "Ik hou van jou"],
+      ["Afrikaans", "Ek het jou lief"],
+      ["Swedish", "Jag älskar dig"],
+      ["Norwegian", "Jeg elsker deg"],
+      ["Danish", "Jeg elsker dig"],
+      ["Icelandic", "Ég elska þig"],
+      ["Finnish", "Minä rakastan sinua"],
+      ["Estonian", "Ma armastan sind"],
+      ["Latvian", "Es tevi mīlu"],
+      ["Lithuanian", "Aš tave myliu"],
+      ["Polish", "Kocham cię"],
+      ["Czech", "Miluji tě"],
+      ["Slovak", "Ľúbim ťa"],
+      ["Hungarian", "Szeretlek"],
+      ["Slovenian", "Ljubim te"],
+      ["Croatian", "Volim te"],
+      ["Serbian", "Волим те"],
+      ["Bosnian", "Volim te"],
+      ["Albanian", "Të dua"],
+      ["Greek", "Σ' αγαπώ"],
+      ["Bulgarian", "Обичам те"],
+      ["Macedonian", "Те сакам"],
+      ["Russian", "Я тебя люблю"],
+      ["Ukrainian", "Я тебе кохаю"],
+      ["Belarusian", "Я цябе кахаю"],
+      ["Georgian", "მიყვარხარ"],
+      ["Armenian", "Ես քեզ սիրում եմ"],
+      ["Turkish", "Seni seviyorum"],
+      ["Azerbaijani", "Mən səni sevirəm"],
+      ["Kazakh", "Мен сені жақсы көремін"],
+      ["Uzbek", "Men seni sevaman"],
+      ["Turkmen", "Men seni söýýärin"],
+      ["Kyrgyz", "Мен сени сүйөм"],
+      ["Tajik", "Ман туро дӯст медорам"],
+      ["Mongolian", "Би чамд хайртай"],
+      ["Hindi", "मैं तुमसे प्यार करता हूँ"],
+      ["Urdu", "میں تم سے پیار کرتا ہوں"],
+      ["Punjabi", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ"],
+      ["Bengali", "আমি তোমায় ভালোবাসি"],
+      ["Gujarati", "હું તને પ્રેમ કરું છું"],
+      ["Marathi", "मी तुझ्यावर प्रेम करतो"],
+      ["Tamil", "நான் உன்னை காதலிக்கிறேன்"],
+      ["Telugu", "నేను నిన్ను ప్రేమిస్తున్నాను"],
+      ["Kannada", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ"],
+      ["Malayalam", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു"],
+      ["Odia", "ମୁଁ ତୁମକୁ ଭଲ ପାଏ"],
+      ["Assamese", "মই তোমাক ভাল পাওঁ"],
+      ["Nepali", "म तिमीलाई माया गर्छु"],
+      ["Sinhala", "මම ඔයාට ආදරෙයි"],
+      ["Konkani", "हांव तुजो मोग करतां"],
+      ["Sindhi", "مان توکي پيار ڪريان ٿو"],
+      ["Sanskrit", "अहं त्वां स्निह्यामि"],
+      ["Persian", "دوستت دارم"],
+      ["Pashto", "زه تا سره مینه لرم"],
+      ["Kurdish", "Ez te hez dikim"],
+      ["Arabic", "أحبك"],
+      ["Hebrew", "אני אוהב אותך"],
+      ["Maltese", "Inħobbok"],
+      ["Amharic", "እወድሃለሁ"],
+      ["Somali", "Waan ku jeclahay"],
+      ["Swahili", "Nakupenda"],
+      ["Yoruba", "Mo nifẹ rẹ"],
+      ["Igbo", "A hụrụ m gị n'anya"],
+      ["Hausa", "Ina son ka"],
+      ["Zulu", "Ngiyakuthanda"],
+      ["Xhosa", "Ndiyakuthanda"],
+      ["Shona", "Ndinokuda"],
+      ["Chichewa", "Ndimakukonda"],
+      ["Malagasy", "Tiako ianao"],
+      ["Tigrinya", "የፍቅረካ እየ"],
+      ["Oromo", "Sin jaaladha"],
+      ["Japanese", "愛してる"],
+      ["Korean", "사랑해"],
+      ["Chinese (Mandarin)", "我爱你"],
+      ["Cantonese", "我愛你"],
+      ["Vietnamese", "Anh yêu em"],
+      ["Thai", "ฉันรักคุณ"],
+      ["Lao", "ຂ້ອຍຮັກເຈົ້າ"],
+      ["Khmer", "ខ្ញុំស្រលាញ់អ្នក"],
+      ["Burmese", "မင်းကိုချစ်တယ်"],
+      ["Indonesian", "Aku cinta kamu"],
+      ["Malay", "Saya cinta padamu"],
+      ["Tagalog", "Mahal kita"],
+      ["Cebuano", "Gihigugma tika"],
+      ["Ilocano", "Ay-ayaten ka"],
+      ["Javanese", "Aku tresna marang kowe"],
+      ["Sundanese", "Abdi bogoh ka anjeun"],
+      ["Hmong", "Kuv hlub koj"],
+      ["Tibetan", "ང་ཁྱེད་རང་ལ་དགའ་པོ་ཡོད"],
+      ["Dzongkha", "ང་ཁྱོད་ལུ་དགའ"],
+      ["Maori", "Kei te aroha au ki a koe"],
+      ["Hawaiian", "Aloha wau iā ʻoe"],
+      ["Samoan", "Ou te alofa ia te oe"],
+      ["Tongan", "Oku ou ofa atu"],
+      ["Fijian", "Au domoni iko"],
+      ["Welsh", "Rwy'n dy garu di"],
+      ["Irish", "Tá grá agam duit"],
+      ["Scottish Gaelic", "Tha gaol agam ort"],
+      ["Breton", "Da garout a ran"],
+      ["Basque", "Maite zaitut"],
+      ["Galician", "Ámote"],
+      ["Corsican", "Ti tengu caru"],
+      ["Sardinian", "T'amo"],
+      ["Sicilian", "Ti vogghiu beni"],
+      ["Occitan", "T'aimi"],
+      ["Luxembourgish", "Ech hunn dech gär"],
+      ["Frisian", "Ik hâld fan dy"],
+      ["Yiddish", "איך האָב דיך ליב"],
+      ["Esperanto", "Mi amas vin"],
+      ["Latin", "Te amo"],
+      ["Guarani", "Rohayhu"],
+      ["Quechua", "Kuyaykim"]
+    ];
+
+    const PALETTES = {
+      rose: {
+        inner: [0xd81159, 0xff1f6a],
+        mid:   [0xff4d8d, 0xff75a8],
+        outer: [0xff99bf, 0xffd0e3],
+        stem:  [0x0b8a5f, 0x34d399],
+        glow:  'rgba(255, 45, 120, 0.14)',
+        accent: '#ff4d8d'
+      },
+      crimson: {
+        inner: [0x8c0426, 0xc90f3d],
+        mid:   [0xe11d48, 0xfb7185],
+        outer: [0xff7a93, 0xffccd5],
+        stem:  [0x047857, 0x2dd4bf],
+        glow:  'rgba(225, 29, 72, 0.16)',
+        accent: '#fb7185'
+      },
+      violet: {
+        inner: [0x5b21b6, 0x9d4edd],
+        mid:   [0xc084fc, 0xe879f9],
+        outer: [0xf5b8ff, 0xfce7f3],
+        stem:  [0x0f766e, 0x34d399],
+        glow:  'rgba(192, 132, 252, 0.16)',
+        accent: '#d946ef'
+      },
+      gold: {
+        inner: [0xbe3b2b, 0xf46036],
+        mid:   [0xff8c69, 0xffb784],
+        outer: [0xffd6a5, 0xfff0db],
+        stem:  [0x3f7d4e, 0x6ee7a0],
+        glow:  'rgba(255, 140, 105, 0.15)',
+        accent: '#ff8c69'
+      }
+    };
+
+    const TOTAL_INSTANCES = 22000;
+    const CUSTOM_PHRASE = 'I love you Nirgam';
+    let useCustomPhrase = true;
+    let currentPaletteKey = 'rose';
+    let autoSpin = true;
+    let bloomTarget = 1.0;
+    let bloomCurrent = 1.0;
+    let highlightedLangIndex = -1;
+
+    // UI Elements
+    const canvas = document.getElementById('roseCanvas');
+    const wrap = document.getElementById('canvasWrap');
+    const fallbackMsg = document.getElementById('fallbackMsg');
+    const spinBtn = document.getElementById('spinBtn');
+    const spinIcon = document.getElementById('spinIcon');
+    const bloomSlider = document.getElementById('bloomSlider');
+    const focusResetBtn = document.getElementById('focusResetBtn');
+    const snapBtn = document.getElementById('snapBtn');
+    const toastEl = document.getElementById('toast');
+    const tickerEl = document.getElementById('ticker');
+    const tickerPhraseEl = document.getElementById('tickerPhrase');
+    const tickerLangEl = document.getElementById('tickerLang');
+    const openLangsBtn = document.getElementById('openLangsBtn');
+    const closeLangsBtn = document.getElementById('closeLangsBtn');
+    const langModal = document.getElementById('langModal');
+    const langGrid = document.getElementById('langGrid');
+    const langSearch = document.getElementById('langSearch');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    // Build high-resolution texture atlas for all 120 phrases (10 cols x 12 rows)
+    const ATLAS_COLS = 10;
+    const ATLAS_ROWS = 12;
+    const CELL_W = 384;
+    const CELL_H = 80;
+    const SINGLE_W = 2048;
+    const SINGLE_H = 400;
+
+    function drawSinglePhraseCanvas(text) {
+      const c = document.createElement('canvas');
+      c.width = SINGLE_W;
+      c.height = SINGLE_H;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      let fontSize = 220;
+      ctx.font = `600 ${fontSize}px Inter, system-ui, -apple-system, "Segoe UI", sans-serif`;
+      while (ctx.measureText(text).width > SINGLE_W - 140 && fontSize > 60) {
+        fontSize -= 4;
+        ctx.font = `600 ${fontSize}px Inter, system-ui, -apple-system, "Segoe UI", sans-serif`;
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, SINGLE_W * 0.5, SINGLE_H * 0.52);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearMipMapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.flipY = false;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function drawAtlas(ctx, customText) {
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i < PHRASES.length; i++) {
+        const col = i % ATLAS_COLS;
+        const row = Math.floor(i / ATLAS_COLS);
+        const text = customText ? customText : PHRASES[i][1];
+
+        let fontSize = 38;
+        ctx.font = `600 ${fontSize}px Inter, system-ui, -apple-system, "Segoe UI", sans-serif`;
+        while (ctx.measureText(text).width > CELL_W - 24 && fontSize > 16) {
+          fontSize -= 1;
+          ctx.font = `600 ${fontSize}px Inter, system-ui, -apple-system, "Segoe UI", sans-serif`;
+        }
+
+        const cx = col * CELL_W + CELL_W * 0.5;
+        const cy = row * CELL_H + CELL_H * 0.52;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, cx, cy);
+      }
+    }
+
+    function createPhraseAtlas() {
+      const c = document.createElement('canvas');
+      c.width = ATLAS_COLS * CELL_W;
+      c.height = ATLAS_ROWS * CELL_H;
+      const ctx = c.getContext('2d');
+      drawAtlas(ctx, null);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearMipMapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.flipY = false;
+      tex.needsUpdate = true;
+      tex._ctx = ctx;
+      return tex;
+    }
+
+    // Check WebGL availability
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true
+      });
+    } catch (e) {
+      fallbackMsg.style.display = 'flex';
+      throw e;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+
+    // Camera spherical orbit state
+    const orbit = {
+      theta: 0.35,
+      phi: 0.90,
+      radius: 10.6,
+      targetTheta: 0.35,
+      targetPhi: 0.90,
+      targetRadius: 10.6,
+      targetY: 0.25,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      pinchDist: 0
+    };
+
+    const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+    const singleTexture = drawSinglePhraseCanvas(CUSTOM_PHRASE);
+    singleTexture.anisotropy = maxAniso;
+    const atlasTexture = createPhraseAtlas();
+    atlasTexture.anisotropy = maxAniso;
+
+    // Base quad for each text phrase (aspect 4:1 matching CELL_W/CELL_H)
+    const baseGeo = new THREE.PlaneGeometry(1.18, 0.236);
+
+    // Per-instance attributes for 22,000 text ribbons
+    const count = TOTAL_INSTANCES;
+    const posArr = new Float32Array(count * 3);     // current resting pos
+    const budPosArr = new Float32Array(count * 3);  // tight bud pos
+    const colArr = new Float32Array(count * 3);     // RGB color
+    const uvOffsetArr = new Float32Array(count * 2);// atlas tile offset
+    const sizeArr = new Float32Array(count);        // ribbon scale
+    const metaLayer = new Float32Array(count);      // 0..1 petal radial, -1 stem, -2 leaf
+    const metaT = new Float32Array(count);          // random seed / phase
+    const metaLang = new Int16Array(count);         // language index 0..119
+    const metaNormArr = new Float32Array(count * 3);// surface orientation hint
+
+    // Deterministic pseudo-random generator for clean aesthetic layout
+    let seed = 20261217;
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+
+    // Stem spline
+    const stemCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.0, 0.35, 0.0),
+      new THREE.Vector3(0.14, -1.0, 0.06),
+      new THREE.Vector3(-0.18, -2.55, -0.08),
+      new THREE.Vector3(0.10, -4.15, 0.04)
+    ]);
+
+    // Allocate counts: ~17,200 petals, ~600 calyx sepals, ~2,200 stem, ~2,000 leaves
+    const PETAL_COUNT = 17200;
+    const SEPAL_COUNT = 600;
+    const STEM_COUNT = 2200;
+    const LEAF_COUNT = count - PETAL_COUNT - SEPAL_COUNT - STEM_COUNT;
+
+    // 44 layered phyllotaxis petals for a rich, lush 3D rose
+    const NUM_PETALS = 44;
+    const GOLDEN_ANGLE = 2.399963229728653; // 137.508°
+
+    const tmpVec = new THREE.Vector3();
+    const tmpTan = new THREE.Vector3();
+
+    let idx = 0;
+
+    // 1. Rose Petals (lush, rounded, cupped phyllotaxis spiral)
+    for (let i = 0; i < PETAL_COUNT; i++, idx++) {
+      const pIdx = Math.floor(rand() * NUM_PETALS);
+      const tNorm = pIdx / (NUM_PETALS - 1); // 0 = innermost, 1 = outermost
+      const baseAngle = pIdx * GOLDEN_ANGLE;
+
+      // Distribute points along petal u (width -1..1) and v (base 0..tip 1)
+      const v = Math.pow(rand(), 0.78);
+      const uRaw = (rand() - 0.5) * 2.0;
+
+      // Broad, rounded rose petal silhouette (never spiky!)
+      const widthEnv = Math.sin(Math.pow(v, 0.52) * Math.PI * 0.86);
+      const u = uRaw * widthEnv;
+
+      // Gently flaring cupped rose bloom
+      const openTilt = 0.12 + Math.pow(tNorm, 1.25) * 0.92;
+      const petalLen = 1.28 + tNorm * 1.15;
+      const angularSpan = 0.72 + (1.0 - tNorm) * 0.36;
+
+      const rBase = 0.16 + Math.pow(tNorm, 1.32) * 0.82;
+      // Soft outward lip curl on upper petal rim
+      const curlLip = Math.pow(Math.max(0, v - 0.62) / 0.38, 2.0) * (0.16 + tNorm * 0.42);
+      const cupPull = (u * u) * 0.22 * (1.0 - v * 0.35);
+
+      const radial = rBase + v * Math.sin(openTilt) * petalLen + curlLip - cupPull * 0.35;
+      const height = 0.32 + v * Math.cos(openTilt) * petalLen - Math.pow(v, 2.6) * 0.22 * tNorm - tNorm * 0.24;
+
+      const swirl = baseAngle + u * angularSpan;
+      const x = radial * Math.cos(swirl);
+      const z = radial * Math.sin(swirl);
+      const y = height + 0.92 + (rand() - 0.5) * 0.025;
+
+      posArr[idx * 3]     = x;
+      posArr[idx * 3 + 1] = y;
+      posArr[idx * 3 + 2] = z;
+
+      // Tight bud position (for Bloom slider)
+      const budTilt = 0.06 + tNorm * 0.22;
+      const budRad = 0.10 + Math.pow(tNorm, 1.38) * 0.46 + v * Math.sin(budTilt) * (0.95 + tNorm * 0.45);
+      const budSwirl = baseAngle + u * (angularSpan * 0.92);
+      const bx = budRad * Math.cos(budSwirl);
+      const bz = budRad * Math.sin(budSwirl);
+      const by = 0.90 + v * Math.cos(budTilt) * (1.28 + tNorm * 0.45) - tNorm * 0.14;
+
+      budPosArr[idx * 3]     = bx;
+      budPosArr[idx * 3 + 1] = by;
+      budPosArr[idx * 3 + 2] = bz;
+
+      metaLayer[idx] = tNorm;
+      metaT[idx] = v * 0.72 + tNorm * 0.28 + rand() * 0.08;
+      sizeArr[idx] = (0.18 + rand() * 0.13) * (0.88 + tNorm * 0.34);
+
+      // Hint direction outward
+      const len = Math.hypot(x, z) || 1;
+      metaNormArr[idx * 3]     = x / len;
+      metaNormArr[idx * 3 + 1] = 0.35;
+      metaNormArr[idx * 3 + 2] = z / len;
+
+      const lang = Math.floor(rand() * PHRASES.length);
+      metaLang[idx] = lang;
+      uvOffsetArr[idx * 2]     = (lang % ATLAS_COLS) / ATLAS_COLS;
+      uvOffsetArr[idx * 2 + 1] = Math.floor(lang / ATLAS_COLS) / ATLAS_ROWS;
+    }
+
+    // 2. Calyx Sepals (5 green pointed leaves under the bloom)
+    for (let i = 0; i < SEPAL_COUNT; i++, idx++) {
+      const s = i % 5;
+      const ang = (s / 5) * Math.PI * 2 + 0.3;
+      const v = rand();
+      const w = (rand() - 0.5) * 2.0 * (1.0 - Math.pow(v, 1.4));
+      const r = 0.22 + v * 1.15;
+      const y = 0.52 - Math.pow(v, 1.6) * 0.36;
+      const a = ang + w * 0.24;
+
+      const x = r * Math.cos(a);
+      const z = r * Math.sin(a);
+      posArr[idx * 3] = budPosArr[idx * 3] = x;
+      posArr[idx * 3 + 1] = budPosArr[idx * 3 + 1] = y;
+      posArr[idx * 3 + 2] = budPosArr[idx * 3 + 2] = z;
+
+      metaLayer[idx] = -1.0;
+      metaT[idx] = rand();
+      sizeArr[idx] = 0.15 + rand() * 0.09;
+
+      const lang = Math.floor(rand() * PHRASES.length);
+      metaLang[idx] = lang;
+      uvOffsetArr[idx * 2]     = (lang % ATLAS_COLS) / ATLAS_COLS;
+      uvOffsetArr[idx * 2 + 1] = Math.floor(lang / ATLAS_COLS) / ATLAS_ROWS;
+    }
+
+    // 3. Curved Green Stem
+    for (let i = 0; i < STEM_COUNT; i++, idx++) {
+      const t = rand();
+      stemCurve.getPoint(t, tmpVec);
+      stemCurve.getTangent(t, tmpTan);
+      const theta = rand() * Math.PI * 2;
+      const radius = 0.055 + rand() * 0.032;
+
+      const x = tmpVec.x + Math.cos(theta) * radius;
+      const y = tmpVec.y + (rand() - 0.5) * 0.03;
+      const z = tmpVec.z + Math.sin(theta) * radius;
+
+      posArr[idx * 3] = budPosArr[idx * 3] = x;
+      posArr[idx * 3 + 1] = budPosArr[idx * 3 + 1] = y;
+      posArr[idx * 3 + 2] = budPosArr[idx * 3 + 2] = z;
+
+      metaLayer[idx] = -1.0;
+      metaT[idx] = t;
+      sizeArr[idx] = 0.14 + rand() * 0.08;
+
+      const lang = Math.floor(rand() * PHRASES.length);
+      metaLang[idx] = lang;
+      uvOffsetArr[idx * 2]     = (lang % ATLAS_COLS) / ATLAS_COLS;
+      uvOffsetArr[idx * 2 + 1] = Math.floor(lang / ATLAS_COLS) / ATLAS_ROWS;
+    }
+
+    // 4. Leaves branching off the stem
+    const leaves = [
+      { t: 0.42, dir: 1, tilt: 0.42, len: 1.85, width: 0.68 },
+      { t: 0.62, dir: -1, tilt: 0.52, len: 1.55, width: 0.58 }
+    ];
+    for (let i = 0; i < LEAF_COUNT; i++, idx++) {
+      const lf = leaves[i % leaves.length];
+      stemCurve.getPoint(lf.t, tmpVec);
+
+      const u = Math.pow(rand(), 0.78);
+      const wEnv = Math.sin(Math.pow(u, 0.72) * Math.PI);
+      const w = (rand() - 0.5) * 2.0 * wEnv * lf.width;
+
+      const lx = tmpVec.x + lf.dir * (0.08 + u * lf.len);
+      const ly = tmpVec.y + u * Math.sin(lf.tilt) * 0.62 - Math.pow(u, 2.0) * 0.45 + Math.abs(w) * 0.12;
+      const lz = tmpVec.z + w + Math.sin(u * Math.PI) * 0.16 * lf.dir;
+
+      posArr[idx * 3] = budPosArr[idx * 3] = lx;
+      posArr[idx * 3 + 1] = budPosArr[idx * 3 + 1] = ly;
+      posArr[idx * 3 + 2] = budPosArr[idx * 3 + 2] = lz;
+
+      metaLayer[idx] = -2.0;
+      metaT[idx] = u;
+      sizeArr[idx] = 0.14 + rand() * 0.09;
+
+      const lang = Math.floor(rand() * PHRASES.length);
+      metaLang[idx] = lang;
+      uvOffsetArr[idx * 2]     = (lang % ATLAS_COLS) / ATLAS_COLS;
+      uvOffsetArr[idx * 2 + 1] = Math.floor(lang / ATLAS_COLS) / ATLAS_ROWS;
+    }
+
+    // Color builder for palettes
+    function applyPalette(key) {
+      currentPaletteKey = key;
+      const p = PALETTES[key];
+      const cA = new THREE.Color(), cB = new THREE.Color(), cOut = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        const layer = metaLayer[i];
+        const t = metaT[i];
+        if (layer < 0) {
+          cA.setHex(p.stem[0]);
+          cB.setHex(p.stem[1]);
+          cOut.copy(cA).lerp(cB, Math.min(1, t * 0.85 + 0.15));
+          if (layer === -2.0) cOut.multiplyScalar(1.08);
+        } else {
+          if (layer < 0.38) {
+            cA.setHex(p.inner[0]);
+            cB.setHex(p.inner[1]);
+            cOut.copy(cA).lerp(cB, layer / 0.38);
+          } else if (layer < 0.72) {
+            cA.setHex(p.mid[0]);
+            cB.setHex(p.mid[1]);
+            cOut.copy(cA).lerp(cB, (layer - 0.38) / 0.34);
+          } else {
+            cA.setHex(p.outer[0]);
+            cB.setHex(p.outer[1]);
+            cOut.copy(cA).lerp(cB, (layer - 0.72) / 0.28);
+          }
+          // Brighter luminous petal tips
+          const tipBoost = 0.72 + (t * 0.38);
+          cOut.multiplyScalar(tipBoost);
+        }
+
+        colArr[i * 3]     = cOut.r;
+        colArr[i * 3 + 1] = cOut.g;
+        colArr[i * 3 + 2] = cOut.b;
+      }
+
+      if (instancedGeo.attributes.aColor) {
+        instancedGeo.attributes.aColor.needsUpdate = true;
+      }
+      wrap.style.background = `radial-gradient(circle at 50% 42%, ${p.glow}, rgba(7, 5, 10, 0) 60%)`;
+      document.documentElement.style.setProperty('--accent', p.accent);
+    }
+
+    // Build InstancedBufferGeometry with custom billboard shader
+    const instancedGeo = new THREE.InstancedBufferGeometry();
+    instancedGeo.index = baseGeo.index;
+    instancedGeo.attributes.position = baseGeo.attributes.position;
+    instancedGeo.attributes.uv = baseGeo.attributes.uv;
+    instancedGeo.instanceCount = count;
+
+    instancedGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(posArr, 3));
+    instancedGeo.setAttribute('aBudPos', new THREE.InstancedBufferAttribute(budPosArr, 3));
+    instancedGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(colArr, 3));
+    instancedGeo.setAttribute('aUvOffset', new THREE.InstancedBufferAttribute(uvOffsetArr, 2));
+    instancedGeo.setAttribute('aSize', new THREE.InstancedBufferAttribute(sizeArr, 1));
+    instancedGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(metaT, 1));
+
+    const langFloat = new Float32Array(count);
+    for (let i = 0; i < count; i++) langFloat[i] = metaLang[i];
+    instancedGeo.setAttribute('aLang', new THREE.InstancedBufferAttribute(langFloat, 1));
+
+    const roseMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: useCustomPhrase ? singleTexture : atlasTexture },
+        uSingleMode: { value: useCustomPhrase ? 1.0 : 0.0 },
+        uTime: { value: 0 },
+        uBloom: { value: 1.0 },
+        uHighlightLang: { value: -1.0 },
+        uAtlasScale: { value: new THREE.Vector2(1 / ATLAS_COLS, 1 / ATLAS_ROWS) }
+      },
+      vertexShader: `
+        attribute vec3 aPos;
+        attribute vec3 aBudPos;
+        attribute vec3 aColor;
+        attribute vec2 aUvOffset;
+        attribute float aSize;
+        attribute float aPhase;
+        attribute float aLang;
+
+        uniform float uTime;
+        uniform float uBloom;
+        uniform float uSingleMode;
+        uniform float uHighlightLang;
+        uniform vec2 uAtlasScale;
+
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          // Smooth morph between tight bud (0) and full bloom (1+)
+          vec3 center = mix(aBudPos, aPos, clamp(uBloom, 0.0, 1.35));
+
+          // Gentle organic breathing wave
+          float breath = sin(uTime * 1.15 + aPhase * 6.2831 + center.x * 1.1) * 0.032;
+          center.y += breath;
+          center.x += cos(uTime * 0.8 + aPhase * 4.0) * 0.014;
+
+          vec4 mvCenter = modelViewMatrix * vec4(center, 1.0);
+
+          float hl = (uHighlightLang >= 0.0 && abs(aLang - uHighlightLang) < 0.25) ? 1.0 : 0.0;
+          float dim = (uHighlightLang >= 0.0 && hl < 0.5) ? 0.28 : 1.0;
+
+          float s = aSize * (hl > 0.5 ? 2.1 : 1.0);
+          mvCenter.xy += position.xy * s;
+
+          gl_Position = projectionMatrix * mvCenter;
+
+          vec2 rawUv = vec2(uv.x, 1.0 - uv.y);
+          vUv = uSingleMode > 0.5 ? rawUv : (rawUv * uAtlasScale + aUvOffset);
+          vColor = mix(aColor * dim, vec3(1.0, 0.95, 0.98), hl * 0.82);
+          vAlpha = dim * (0.76 + 0.24 * sin(uTime * 1.6 + aPhase * 12.0));
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          vec4 tex = texture2D(uMap, vUv);
+          float edge = smoothstep(0.24, 0.62, tex.a);
+          if (edge < 0.05) discard;
+          gl_FragColor = vec4(vColor * (0.96 + 0.12 * tex.r), edge * vAlpha);
+        }
+      `,
+      transparent: false,
+      depthTest: true,
+      depthWrite: true,
+      blending: THREE.NormalBlending
+    });
+
+    const roseMesh = new THREE.Mesh(instancedGeo, roseMaterial);
+    roseMesh.frustumCulled = false;
+    scene.add(roseMesh);
+
+    // Ambient floating stardust / petal sparks
+    const dustCount = 260;
+    const dustPos = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3]     = (rand() - 0.5) * 14;
+      dustPos[i * 3 + 1] = (rand() - 0.5) * 11;
+      dustPos[i * 3 + 2] = (rand() - 0.5) * 14;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustMat = new THREE.PointsMaterial({
+      color: 0xff80b5,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const dust = new THREE.Points(dustGeo, dustMat);
+    scene.add(dust);
+
+    applyPalette('rose');
+
+    // Resize handler
+    function resize() {
+      const w = wrap.clientWidth || window.innerWidth;
+      const h = wrap.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Pointer / Touch Orbit Controls
+    function onPointerDown(e) {
+      if (e.target.closest('.dock') || e.target.closest('.modal-card')) return;
+      orbit.dragging = true;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+    }
+    function onPointerMove(e) {
+      if (!orbit.dragging) return;
+      const dx = e.clientX - orbit.lastX;
+      const dy = e.clientY - orbit.lastY;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+      orbit.targetTheta -= dx * 0.0068;
+      orbit.targetPhi = Math.max(0.28, Math.min(2.38, orbit.targetPhi - dy * 0.0062));
+    }
+    function onPointerUp() { orbit.dragging = false; }
+
+    wrap.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+
+    wrap.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      orbit.targetRadius = Math.max(2.2, Math.min(18.5, orbit.targetRadius + e.deltaY * 0.008));
+    }, { passive: false });
+
+    wrap.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        orbit.pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+    wrap.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && orbit.pinchDist > 0) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const delta = orbit.pinchDist - d;
+        orbit.pinchDist = d;
+        orbit.targetRadius = Math.max(2.2, Math.min(18.5, orbit.targetRadius + delta * 0.025));
+      }
+    }, { passive: true });
+
+    // Controls bindings
+    spinBtn.addEventListener('click', () => {
+      autoSpin = !autoSpin;
+      spinBtn.classList.toggle('active', autoSpin);
+      spinIcon.textContent = autoSpin ? '⏸' : '▶';
+    });
+
+    bloomSlider.addEventListener('input', (e) => {
+      bloomTarget = parseFloat(e.target.value);
+    });
+
+    document.querySelectorAll('.swatch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyPalette(btn.dataset.palette);
+        dustMat.color.setHex(PALETTES[btn.dataset.palette].outer[0]);
+      });
+    });
+
+    focusResetBtn.addEventListener('click', () => {
+      orbit.targetTheta = 0.35;
+      orbit.targetPhi = 0.90;
+      orbit.targetRadius = 10.6;
+      bloomTarget = 1.0;
+      bloomSlider.value = '1.0';
+      highlightedLangIndex = -1;
+      roseMaterial.uniforms.uHighlightLang.value = -1;
+      if (!useCustomPhrase) {
+        useCustomPhrase = true;
+        roseMaterial.uniforms.uMap.value = singleTexture;
+        roseMaterial.uniforms.uSingleMode.value = 1.0;
+      }
+      tickerPhraseEl.textContent = CUSTOM_PHRASE;
+      tickerLangEl.textContent = '♥';
+      showToast('View reset · I love you Nirgam');
+    });
+
+    snapBtn.addEventListener('click', () => {
+      try {
+        renderer.render(scene, camera);
+        const url = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'threejs-love-rose.png';
+        a.click();
+        showToast('Saved snapshot PNG');
+      } catch (err) {
+        showToast('Could not save snapshot in this browser');
+      }
+    });
+
+    // Live ticker cycling through the 120 languages
+    let tickerIdx = 0;
+    setInterval(() => {
+      if (highlightedLangIndex >= 0 || useCustomPhrase) return;
+      tickerEl.style.opacity = '0';
+      setTimeout(() => {
+        tickerIdx = (tickerIdx + 1) % PHRASES.length;
+        tickerPhraseEl.textContent = PHRASES[tickerIdx][1];
+        tickerLangEl.textContent = PHRASES[tickerIdx][0];
+        tickerEl.style.opacity = '1';
+      }, 280);
+    }, 2200);
+
+    // 120 Languages modal
+    function renderLangGrid(filter = '') {
+      const q = filter.trim().toLowerCase();
+      langGrid.innerHTML = '';
+      PHRASES.forEach(([name, phrase], i) => {
+        if (q && !name.toLowerCase().includes(q) && !phrase.toLowerCase().includes(q)) return;
+        const card = document.createElement('div');
+        card.className = 'lang-item';
+        card.innerHTML = `<div class="phrase">${phrase}</div><div class="name">${name}</div>`;
+        card.addEventListener('click', () => {
+          if (useCustomPhrase) {
+            useCustomPhrase = false;
+            roseMaterial.uniforms.uMap.value = atlasTexture;
+            roseMaterial.uniforms.uSingleMode.value = 0.0;
+          }
+          highlightedLangIndex = i;
+          roseMaterial.uniforms.uHighlightLang.value = i;
+          tickerPhraseEl.textContent = phrase;
+          tickerLangEl.textContent = `${name} · highlighted`;
+          langModal.classList.remove('open');
+          showToast(`Highlighting ${name} — tap Reset for I love you Nirgam`);
+        });
+        langGrid.appendChild(card);
+      });
+    }
+
+    openLangsBtn.addEventListener('click', () => {
+      renderLangGrid(langSearch.value);
+      langModal.classList.add('open');
+      setTimeout(() => langSearch.focus(), 50);
+    });
+    closeLangsBtn.addEventListener('click', () => langModal.classList.remove('open'));
+    langModal.addEventListener('click', (e) => {
+      if (e.target === langModal) langModal.classList.remove('open');
+    });
+    langSearch.addEventListener('input', (e) => renderLangGrid(e.target.value));
+
+    // Animation loop
+    let rafId = 0;
+    const clock = new THREE.Clock();
+
+    function animate() {
+      rafId = requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      if (autoSpin && !orbit.dragging) {
+        orbit.targetTheta += 0.0028;
+      }
+
+      // Smooth damping
+      orbit.theta += (orbit.targetTheta - orbit.theta) * 0.08;
+      orbit.phi += (orbit.targetPhi - orbit.phi) * 0.08;
+      orbit.radius += (orbit.targetRadius - orbit.radius) * 0.08;
+      bloomCurrent += (bloomTarget - bloomCurrent) * 0.07;
+
+      const sinPhi = Math.sin(orbit.phi);
+      camera.position.set(
+        orbit.radius * sinPhi * Math.sin(orbit.theta),
+        orbit.radius * Math.cos(orbit.phi) + orbit.targetY,
+        orbit.radius * sinPhi * Math.cos(orbit.theta)
+      );
+      camera.lookAt(0, -0.15, 0);
+
+      roseMaterial.uniforms.uTime.value = t;
+      roseMaterial.uniforms.uBloom.value = bloomCurrent;
+      dust.rotation.y = t * 0.03;
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('beforeunload', () => cancelAnimationFrame(rafId));
+    window.addEventListener('load', () => {
+      resize();
+      cancelAnimationFrame(rafId);
+      animate();
+    });
+    // Start immediately in case load already fired
+    animate();
+  </script>
+</body>
+</html>
